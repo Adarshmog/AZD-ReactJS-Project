@@ -100,7 +100,7 @@ stages:
     - task: Docker@2
       displayName: "Build Docker Image"
       inputs:
-        containerRegistry: '$(ACR_NAME)-connection'  # your ACR service connection name
+        containerRegistry: '$(ACR_NAME)'  # your ACR service connection name
         repository: '$(IMAGE_NAME)'
         command: 'buildAndPush'
         Dockerfile: '/Dockerfile'
