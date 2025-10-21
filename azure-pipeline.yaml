@@ -1,9 +1,9 @@
 trigger:
-- none  # or your branch name
+- none  # disable automatic triggers (or replace with your branch name)
 
 pool:
-  name: 'Newpool'
- 
+  name: 'Newpool'   # uses your self-hosted Linux agent (vmagent)
+
 variables:
   SONAR_PROJECT_KEY: 'sonarKey'
   SONAR_PROJECT_NAME: 'sonarReact'
@@ -12,10 +12,10 @@ variables:
   ACR_NAME: 'yamunaACR'
   IMAGE_NAME: 'reactJs'
   BUILD_ARTIFACT_NAME: 'drop'
-  AZURE_SERVICE_CONNECTION: 'yamunaARM'   # New variable
-  STORAGE_ACCOUNT_NAME: 'yamuna88351'        # Your Storage Account name
+  AZURE_SERVICE_CONNECTION: 'yamunaARM'
+  STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'reactartifact'
- 
+
 stages:
 # ---------------------- Stage 1: Code Quality ----------------------
 - stage: SonarQubeAnalysis
@@ -23,6 +23,8 @@ stages:
   jobs:
   - job: SonarQube
     displayName: "Run SonarQube Analysis"
+    pool:
+      name: 'Newpool'
     steps:
     - task: SonarQubePrepare@5
       inputs:
@@ -32,60 +34,67 @@ stages:
         cliProjectKey: '$(SONAR_PROJECT_KEY)'
         cliProjectName: '$(SONAR_PROJECT_NAME)'
         cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
- 
+
     - script: |
         npm install
         npm run build
       displayName: "Build React app"
- 
+
     - task: SonarQubeAnalyze@5
       displayName: "Run SonarQube Analysis"
- 
+
     - task: SonarQubePublish@5
       inputs:
         pollingTimeoutSec: '300'
- 
+
 # ---------------------- Stage 2: Build & Publish Artifact ----------------------
 - stage: BuildAndPublish
   dependsOn: SonarQubeAnalysis
   displayName: "Build and Publish Artifact"
   jobs:
   - job: Build
+    displayName: "Build and Upload Artifacts"
+    pool:
+      name: 'Newpool'
     steps:
     - checkout: self
- 
+
     - task: NodeTool@0
       inputs:
         versionSpec: '18.x'
       displayName: 'Use Node.js 18'
- 
+
     - script: |
         npm install
         npm run build
       displayName: "Build React App"
- 
+
     - task: CopyFiles@2
       inputs:
         SourceFolder: 'build'
         Contents: '**'
         TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
- 
+
     - task: PublishBuildArtifacts@1
       inputs:
         PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-    # Upload artifact to Azure Storage
-    - task: AzureFileCopy@5
+    # Upload artifact to Azure Blob Storage (Linux-compatible)
+    - task: AzureCLI@2
       displayName: "Upload Artifact to Azure Blob Storage"
       inputs:
-        SourcePath: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
         azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
-        Destination: 'AzureBlob'
-        storage: '$(STORAGE_ACCOUNT_NAME)'
-        ContainerName: '$(CONTAINER_NAME)'
-        cleanTargetBeforeCopy: true
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          echo "Uploading build artifacts to Azure Blob Storage..."
+          az storage blob upload-batch \
+            --account-name $(STORAGE_ACCOUNT_NAME) \
+            --destination $(CONTAINER_NAME) \
+            --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
+            --overwrite
 
 # ---------------------- Stage 3: Build Docker Image & Push to ACR ----------------------
 - stage: DockerBuildPush
@@ -93,18 +102,20 @@ stages:
   displayName: "Build Docker Image and Push to ACR"
   jobs:
   - job: Docker
+    displayName: "Docker Build and Push"
+    pool:
+      name: 'Newpool'
     steps:
     - download: current
       artifact: drop
- 
+
     - task: Docker@2
       displayName: "Build Docker Image"
       inputs:
-        containerRegistry: '$(ACR_NAME)'  # your ACR service connection name
+        containerRegistry: '$(ACR_NAME)'  # Azure Container Registry service connection
         repository: '$(IMAGE_NAME)'
         command: 'buildAndPush'
-        Dockerfile: '/Dockerfile'
+        Dockerfile: 'Dockerfile'
         tags: |
           latest
           $(Build.BuildId)
-
