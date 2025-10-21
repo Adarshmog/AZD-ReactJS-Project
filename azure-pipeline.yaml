@@ -1,10 +1,8 @@
 trigger:
 - none  # or your branch name
- 
+
 pool:
   name: 'Newpool'
-  demands:
-    - Agent.Name -equals vmagent
  
 variables:
   SONAR_PROJECT_KEY: 'sonarKey'
