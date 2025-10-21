@@ -1,31 +1,21 @@
-dockerfile
-
 # ---------- Stage 1: Build the React app ----------
 FROM node:18-alpine AS build
 
-# Set working directory inside container
 WORKDIR /app
-
-# Copy package files first (for better caching)
 COPY package*.json ./
-
-# Install dependencies
 RUN npm install
-
-# Copy the rest of the source code
 COPY . .
-
-# Build the production-ready static files
 RUN npm run build
 
 # ---------- Stage 2: Serve with Nginx ----------
 FROM nginx:alpine
 
-# Copy built React files from previous stage to Nginx web root
+# Copy build output to Nginx html directory
 COPY --from=build /app/build /usr/share/nginx/html
 
-# Expose port 80 for web traffic
+# Expose port 80 for the container
 EXPOSE 80
 
-# Start Nginx in the foreground
+# Correct CMD syntax (ASCII spaces only)
 CMD ["nginx", "-g", "daemon off;"]
+
