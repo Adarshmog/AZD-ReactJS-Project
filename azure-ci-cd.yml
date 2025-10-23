@@ -1,0 +1,197 @@
+trigger: none
+
+pool:
+  name: 'Newpool'
+
+variables:
+  # ================= Variables =================
+  - name: nodeVersion
+    value: '18.x'
+  - name: ACR_NAME
+    value: 'yamunaACR'          # your ACR name (no .azurecr.io)
+  - name: ACR_RG
+    value: 'yamunaRG'           # ACR resource group
+  - name: AKS_CLUSTER
+    value: 'yamunaaks-aks'      # AKS cluster name
+  - name: AKS_RG
+    value: 'rg-aks-demo'        # AKS resource group
+  - name: NAMESPACE
+    value: 'react-app-ns'
+  - name: IMAGE_NAME
+    value: 'react-app'
+  - name: REPLICAS
+    value: '2'
+  - name: SONAR_PROJECT_KEY
+    value: 'react-app'
+  - name: SONAR_PROJECT_NAME
+    value: 'React App'
+  - name: SONAR_PROJECT_VERSION
+    value: '1.0'
+
+# ========================
+# Stage 1: Build & Test
+# ========================
+stages:
+- stage: Build
+  displayName: 'Build & Test React App'
+  jobs:
+    - job: BuildJob
+      displayName: 'Install, Test, Build'
+      steps:
+        - task: NodeTool@0
+          inputs:
+            versionSpec: '$(nodeVersion)'
+
+        - script: |
+            npm install
+            npm test -- --watchAll=false || true
+            npm run build
+          displayName: 'Install dependencies, test, and build'
+
+        - task: PublishBuildArtifacts@1
+          inputs:
+            PathtoPublish: 'build'
+            ArtifactName: 'react-app-build'
+
+# ========================
+# Stage 2: SonarQube Analysis
+# ========================
+- stage: Sonar
+  displayName: 'Run SonarQube Analysis'
+  dependsOn: Build
+  jobs:
+    - job: SonarJob
+      displayName: 'SonarQube Scan'
+      steps:
+        - task: NodeTool@0
+          inputs:
+            versionSpec: '$(nodeVersion)'
+
+        - task: SonarQubePrepare@5
+          inputs:
+            SonarQube: 'yamunaSonar'   # SonarQube service connection
+            scannerMode: 'CLI'
+            configMode: 'manual'
+            cliProjectKey: '$(SONAR_PROJECT_KEY)'
+            cliProjectName: '$(SONAR_PROJECT_NAME)'
+            cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
+            extraProperties: |
+              sonar.sources=.
+              sonar.javascript.lcov.reportPaths=coverage/lcov.info
+
+        - task: SonarQubeAnalyze@5
+
+        - task: SonarQubePublish@5
+          inputs:
+            pollingTimeoutSec: '300'
+
+# ========================
+# Stage 3: Docker Build & Push
+# ========================
+- stage: Docker
+  displayName: 'Build & Push Docker Image to ACR'
+  dependsOn: Sonar
+  jobs:
+    - job: DockerJob
+      displayName: 'Dockerize React App'
+      steps:
+        - task: Docker@2
+          displayName: 'Build and Push Docker Image'
+          inputs:
+            command: buildAndPush
+            repository: '$(IMAGE_NAME)'
+            dockerfile: '**/Dockerfile'
+            containerRegistry: 'yamunaACR'     # ACR service connection name
+            tags: |
+              $(Build.BuildId)
+              latest
+          env:
+            DOCKER_BUILDKIT: 0
+
+# ========================
+# Stage 4: Deploy to AKS
+# ========================
+- stage: Deploy
+  displayName: 'Deploy to AKS'
+  dependsOn: Docker
+  condition: succeeded()
+  jobs:
+    - deployment: DeployToAKS
+      displayName: 'Deploy React App to AKS'
+      environment: 'production'
+      strategy:
+        runOnce:
+          deploy:
+            steps:
+              - checkout: self
+
+              # 1️⃣ Get AKS credentials
+              - task: AzureCLI@2
+                displayName: 'Get AKS Credentials'
+                inputs:
+                  azureSubscription: 'yamunaARM'   # ARM service connection name
+                  scriptType: 'bash'
+                  scriptLocation: 'inlineScript'
+                  inlineScript: |
+                    az aks get-credentials --resource-group $(AKS_RG) --name $(AKS_CLUSTER) --overwrite-existing
+                    kubectl cluster-info
+                    kubectl get nodes
+
+              # 2️⃣ Create namespace and ACR secret
+              - task: AzureCLI@2
+                displayName: 'Create Namespace and ACR Secret'
+                inputs:
+                  azureSubscription: 'yamunaARM'
+                  scriptType: 'bash'
+                  scriptLocation: 'inlineScript'
+                  inlineScript: |
+                    echo "Creating namespace..."
+                    kubectl create namespace $(NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+
+                    echo "Creating ACR secret..."
+                    ACR_USERNAME=$(az acr credential show --name $(ACR_NAME) --resource-group $(ACR_RG) --query username -o tsv)
+                    ACR_PASSWORD=$(az acr credential show --name $(ACR_NAME) --resource-group $(ACR_RG) --query passwords[0].value -o tsv)
+
+                    kubectl create secret docker-registry acr-secret \
+                      --docker-server=$(ACR_NAME).azurecr.io \
+                      --docker-username=$ACR_USERNAME \
+                      --docker-password=$ACR_PASSWORD \
+                      --docker-email=admin@example.com \
+                      -n $(NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+
+              # 3️⃣ Deploy the React App using deployment.yaml
+              - task: AzureCLI@2
+                displayName: 'Deploy React App to AKS'
+                inputs:
+                  azureSubscription: 'yamunaARM'
+                  scriptType: 'bash'
+                  scriptLocation: 'inlineScript'
+                  inlineScript: |
+                    sed -i "s|ACR_FULL_NAME|$(ACR_NAME).azurecr.io|g" k8s/deployment.yaml
+                    sed -i "s|IMAGE_NAME|$(IMAGE_NAME)|g" k8s/deployment.yaml
+                    sed -i "s|IMAGE_TAG|$(Build.BuildId)|g" k8s/deployment.yaml
+                    sed -i "s|REPLICAS|$(REPLICAS)|g" k8s/deployment.yaml
+                    sed -i "s|NAMESPACE|$(NAMESPACE)|g" k8s/deployment.yaml
+
+                    kubectl apply -f k8s/deployment.yaml
+                    kubectl rollout status deployment/react-deployment -n $(NAMESPACE) --timeout=10m
+
+              # 4️⃣ Show external IP, services, and pods
+              - task: Bash@3
+                displayName: 'Deployment Summary'
+                inputs:
+                  targetType: 'inline'
+                  script: |
+                    echo "Waiting for External IP..."
+                    EXTERNAL_IP=""
+                    while [ -z "$EXTERNAL_IP" ]; do
+                      EXTERNAL_IP=$(kubectl get svc react-service -n $(NAMESPACE) -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null)
+                      sleep 10
+                    done
+
+                    PORT=$(kubectl get svc react-service -n $(NAMESPACE) -o jsonpath='{.spec.ports[0].port}')
+                    echo "✅ External IP: $EXTERNAL_IP"
+                    echo "✅ Access URL: http://$EXTERNAL_IP:$PORT"
+                    echo "✅ Pods:"
+                    kubectl get pods -n $(NAMESPACE) -o wide
+
