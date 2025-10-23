@@ -2,6 +2,8 @@ trigger: none
 
 pool:
   name: 'Newpool'
+  demands:
+    - Agent.Name -equals vmagent
 
 variables:
   nodeVersion: '18.x'
