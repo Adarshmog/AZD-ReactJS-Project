@@ -155,29 +155,34 @@ stages:
     steps:
     - checkout: self
 
-    # - task: NodeTool@0
-    #   inputs:
-    #     versionSpec: '18.x'
-    #   displayName: 'Use Node.js 18'
+    # ✅ Use correct Node.js version
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '18.x'
+      displayName: 'Use Node.js 18'
 
-    # Authenticate to Azure Artifacts
+    # ✅ Authenticate pipeline with Azure Artifacts
     - task: npmAuthenticate@0
       displayName: 'Authenticate with Azure Artifacts'
       inputs:
         workingFile: '.npmrc'
 
-    # Bump version (patch)
+    # ✅ Optional but recommended: verify registry and whoami
+    - script: |
+        echo "Checking npm authentication and registry..."
+        npm whoami
+        npm config get registry
+      displayName: "Verify npm authentication"
+
+    # ✅ Bump package version (patch)
     - script: |
         echo "Bumping npm version..."
         npm version patch --no-git-tag-version
-        cat package.json | grep version
+        grep version package.json
       displayName: 'Auto bump npm version'
 
-    # Publish to Azure Artifacts
+    # ✅ Publish to Azure Artifacts
     - script: |
         echo "Publishing package to Azure Artifacts feed..."
         npm publish
-      env:
-        NODE_AUTH_TOKEN: $(System.AccessToken)
       displayName: 'Publish npm package'
-
