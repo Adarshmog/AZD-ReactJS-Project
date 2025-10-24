@@ -186,3 +186,6 @@ stages:
         echo "Publishing package to Azure Artifacts feed..."
         npm publish --registry https://pkgs.dev.azure.com/Yamunawarriors/_packaging/Yamunawarriors/npm/registry/
       displayName: 'Publish npm package'
+      env:
+        NODE_AUTH_TOKEN: $(System.AccessToken)
+ 
