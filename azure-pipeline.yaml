@@ -184,5 +184,5 @@ stages:
     # ✅ Publish to Azure Artifacts
     - script: |
         echo "Publishing package to Azure Artifacts feed..."
-        npm publish
+        npm publish --registry https://pkgs.dev.azure.com/Yamunawarriors/_packaging/Yamunawarriors/npm/registry/
       displayName: 'Publish npm package'
