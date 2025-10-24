@@ -1,21 +1,12 @@
-# ---------- Stage 1: Build the React app ----------
-FROM node:18-alpine AS build
-
-WORKDIR /app
-COPY package*.json ./
-RUN npm install
-COPY . .
-RUN npm run build
-
-# ---------- Stage 2: Serve with Nginx ----------
+# Stage 1: Use NGINX to serve the build
 FROM nginx:alpine
 
-# Copy build output to Nginx html directory
-COPY --from=build /app/build /usr/share/nginx/html
+# Copy build artifact from pipeline
+COPY build/ /usr/share/nginx/html
 
-# Expose port 80 for the container
+# Expose port 80
 EXPOSE 80
 
-# Correct CMD syntax (ASCII spaces only)
+# Start NGINX
 CMD ["nginx", "-g", "daemon off;"]
 
