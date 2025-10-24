@@ -31,7 +31,6 @@ stages:
     pool:
       name: 'Newpool'
     steps:
-
     - checkout: self
 
     - task: NodeTool@0
@@ -39,21 +38,20 @@ stages:
         versionSpec: '18.x'
       displayName: "Use Node.js 18.x"
 
-
     - task: SonarCloudPrepare@2
       inputs:
         SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
         organization: '$(SONAR_ORGANIZATION)'
-        scannerMode: 'CLI'
+        scannerMode: 'Other'
         configMode: 'manual'
         cliProjectKey: '$(SONAR_PROJECT_KEY)'
         cliProjectName: '$(SONAR_PROJECT_NAME)'
-        cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
+        cliProjectVersion: '$(Build.BuildId)'
         extraProperties: |
+          sonar.projectBaseDir=$(System.DefaultWorkingDirectory)
           sonar.sources=src
-          sonar.exclusions=**/node_modules/**,**/*.test.js
-          sonar.javascript.lcov.reportPaths=coverage/lcov.info
           sonar.sourceEncoding=UTF-8
+          sonar.exclusions=**/node_modules/**,**/*.test.js,**/build/**
 
     - script: |
         npm install
@@ -62,6 +60,9 @@ stages:
 
     - task: SonarCloudAnalyze@2
       displayName: "Run SonarCloud Analysis"
+
+    - script: sleep 15
+      displayName: "Wait for SonarCloud to finalize results"
 
     - task: SonarCloudPublish@2
       inputs:
