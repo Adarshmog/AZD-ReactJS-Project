@@ -5,10 +5,11 @@ pool:
   name: 'Newpool'   # uses your self-hosted Linux agent (vmagent)
 
 variables:
-  SONAR_PROJECT_KEY: 'sonarKey'
-  SONAR_PROJECT_NAME: 'sonarReact'
+  SONAR_ORGANIZATION: 'Yamunawarriors'   
+  SONAR_PROJECT_KEY: 'yamunawarriors'
+  SONAR_PROJECT_NAME: 'React-B4-1'
   SONAR_PROJECT_VERSION: '1.0'
-  SONAR_SERVICE_CONNECTION: 'yamunaSonar'
+  SONAR_SERVICE_CONNECTION: 'yamunaSonarCloud'
   ACR_NAME: 'yamunaACR'
   IMAGE_NAME: 'reactJs'
   BUILD_ARTIFACT_NAME: 'drop'
@@ -18,17 +19,18 @@ variables:
 
 stages:
 # ---------------------- Stage 1: Code Quality ----------------------
-- stage: SonarQubeAnalysis
-  displayName: "SonarQube Code Analysis"
+- stage: SonarCloudAnalysis
+  displayName: "SonarCloud Code Analysis"
   jobs:
-  - job: SonarQube
-    displayName: "Run SonarQube Analysis"
+  - job: SonarCloud
+    displayName: "Run SonarCloud Analysis"
     pool:
       name: 'Newpool'
     steps:
-    - task: SonarQubePrepare@5
+    - task: SonarCloudPrepare@2
       inputs:
-        SonarQube: '$(SONAR_SERVICE_CONNECTION)'
+        SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
+        organization: '$(SONAR_ORGANIZATION)'
         scannerMode: 'CLI'
         configMode: 'manual'
         cliProjectKey: '$(SONAR_PROJECT_KEY)'
@@ -40,16 +42,16 @@ stages:
         npm run build
       displayName: "Build React app"
 
-    - task: SonarQubeAnalyze@5
-      displayName: "Run SonarQube Analysis"
+    - task: SonarCloudAnalyze@2
+      displayName: "Run SonarCloud Analysis"
 
-    - task: SonarQubePublish@5
+    - task: SonarCloudPublish@2
       inputs:
         pollingTimeoutSec: '300'
 
 # ---------------------- Stage 2: Build & Publish Artifact ----------------------
 - stage: BuildAndPublish
-  dependsOn: SonarQubeAnalysis
+  dependsOn: SonarCloudAnalysis
   displayName: "Build and Publish Artifact"
   jobs:
   - job: Build
@@ -81,7 +83,6 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-    # Upload artifact to Azure Blob Storage (Linux-compatible)
     - task: AzureCLI@2
       displayName: "Upload Artifact to Azure Blob Storage"
       inputs:
@@ -112,10 +113,11 @@ stages:
     - task: Docker@2
       displayName: "Build Docker Image"
       inputs:
-        containerRegistry: '$(ACR_NAME)'  # Azure Container Registry service connection
+        containerRegistry: '$(ACR_NAME)'
         repository: '$(IMAGE_NAME)'
         command: 'buildAndPush'
         Dockerfile: 'Dockerfile'
         tags: |
           latest
           $(Build.BuildId)
+
