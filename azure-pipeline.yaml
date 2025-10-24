@@ -31,6 +31,15 @@ stages:
     pool:
       name: 'Newpool'
     steps:
+
+    - checkout: self
+
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '18.x'
+      displayName: "Use Node.js 18.x"
+
+
     - task: SonarCloudPrepare@2
       inputs:
         SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
@@ -40,6 +49,11 @@ stages:
         cliProjectKey: '$(SONAR_PROJECT_KEY)'
         cliProjectName: '$(SONAR_PROJECT_NAME)'
         cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
+        extraProperties: |
+          sonar.sources=src
+          sonar.exclusions=**/node_modules/**,**/*.test.js
+          sonar.javascript.lcov.reportPaths=coverage/lcov.info
+          sonar.sourceEncoding=UTF-8
 
     - script: |
         npm install
@@ -52,6 +66,8 @@ stages:
     - task: SonarCloudPublish@2
       inputs:
         pollingTimeoutSec: '300'
+      displayName: "Publish SonarCloud Quality Gate Result"
+
 
 # ---------------------- Stage 2: Build & Publish Artifact ----------------------
 - stage: BuildAndPublish
