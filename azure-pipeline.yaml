@@ -167,12 +167,12 @@ stages:
       inputs:
         workingFile: '.npmrc'
 
-    # ✅ Optional but recommended: verify registry and whoami
+        # ✅ Inject PAT securely into .npmrc
     - script: |
-        echo "Checking npm authentication and registry..."
-        npm whoami
-        npm config get registry
-      displayName: "Verify npm authentication"
+        echo "//pkgs.dev.azure.com/Yamunawarriors/_packaging/Yamunawarriors/npm/registry/:_authToken=${NPM_PAT}" >> ~/.npmrc
+      displayName: "Inject PAT into .npmrc"
+      env:
+        NPM_PAT: $(NPM_PAT)
 
     # ✅ Bump package version (patch)
     - script: |
@@ -188,4 +188,27 @@ stages:
       displayName: 'Publish npm package'
       env:
         NODE_AUTH_TOKEN: $(NPM_PAT)
+
+
+    # # ✅ Optional but recommended: verify registry and whoami
+    # - script: |
+    #     echo "Checking npm authentication and registry..."
+    #     npm whoami
+    #     npm config get registry
+    #   displayName: "Verify npm authentication"
+
+    # # ✅ Bump package version (patch)
+    # - script: |
+    #     echo "Bumping npm version..."
+    #     npm version patch --no-git-tag-version
+    #     grep version package.json
+    #   displayName: 'Auto bump npm version'
+
+    # # ✅ Publish to Azure Artifacts
+    # - script: |
+    #     echo "Publishing package to Azure Artifacts feed..."
+    #     npm publish --registry https://pkgs.dev.azure.com/Yamunawarriors/_packaging/Yamunawarriors/npm/registry/
+    #   displayName: 'Publish npm package'
+    #   env:
+    #     NODE_AUTH_TOKEN: $(NPM_PAT)
  
