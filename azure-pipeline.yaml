@@ -18,8 +18,8 @@ variables:
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'reactartifact'
-  FEED_NAME: 'yamunaartifactfeed'   # Azure Artifacts feed name
-  PACKAGE_NAME: 'redux'
+  FEED_NAME: 'Yamunawarriors'   # Azure Artifacts feed name
+  PACKAGE_NAME: '@yamunawarriors/redux-app-1'
 
 stages:
 # ---------------------- Stage 1: Code Quality ----------------------
