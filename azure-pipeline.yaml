@@ -65,7 +65,7 @@ stages:
 
     - task: SonarCloudPublish@2
       inputs:
-        pollingTimeoutSec: '300'
+        pollingTimeoutSec: '600'
       displayName: "Publish SonarCloud Quality Gate Result"
 
 
