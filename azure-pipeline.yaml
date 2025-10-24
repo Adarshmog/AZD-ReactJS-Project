@@ -138,6 +138,7 @@ stages:
         repository: '$(IMAGE_NAME)'
         command: 'buildAndPush'
         Dockerfile: 'Dockerfile'
+        buildContext: '$(Pipeline.Workspace)/drop'
         tags: |
           latest
           $(Build.BuildId)
