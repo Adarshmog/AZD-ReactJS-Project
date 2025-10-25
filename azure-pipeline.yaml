@@ -9,7 +9,6 @@ pool:
 variables:
   BUILD_ARTIFACT_NAME: 'drop'
   PACKAGE_NAME: '@yamunawarriors/react-app'
-  NPM_REGISTRY: 'https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/ReactFeed/npm/registry/'
 
 stages:
 
@@ -29,7 +28,7 @@ stages:
     - script: |
         npm install --legacy-peer-deps
         npm run build
-        npm run package || zip -r build.zip build/
+        npm run package
       displayName: "Install, Build, and Package"
 
     - task: PublishBuildArtifacts@1
@@ -52,25 +51,13 @@ stages:
       inputs:
         versionSpec: '18.x'
 
-    # Authenticate to Azure Artifacts using your service connection
-    - task: Npm@1
-      displayName: "Authenticate to Azure Artifacts"
-      inputs:
-        command: custom
-        customCommand: 'whoami'
-        workingDir: '$(System.DefaultWorkingDirectory)'
-        customRegistry: 'useFeed'
-        feed: 'ReactFeed'  # <-- name of your Azure DevOps feed
-        publishRegistry: true
-        serviceConnection: 'npm' # <-- your created service connection
-
-    # Publish the package
+    # Publish to Azure Artifacts using service connection
     - task: Npm@1
       displayName: "Publish NPM Package"
       inputs:
         command: 'publish'
         workingDir: '$(System.DefaultWorkingDirectory)'
         publishRegistry: true
-        feed: 'ReactFeed'
-        serviceConnection: 'npm'
+        feed: 'ReactFeed'                  # <-- Your feed name in Azure Artifacts
+        serviceConnection: 'npm'  # <-- Your created service connection
         access: 'restricted'
