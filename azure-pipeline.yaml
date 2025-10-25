@@ -13,7 +13,7 @@ variables:
 
 stages:
 
-# ---------------------- Stage 1: Build ----------------------
+# ---------------------- Stage 1: Build React App ----------------------
 - stage: Build
   displayName: "Build React App"
   jobs:
@@ -29,6 +29,7 @@ stages:
     - script: |
         npm install --legacy-peer-deps
         npm run build
+        # Package build folder as zip
         npm run package || zip -r build.zip build/
       displayName: "Install, Build, and Package"
 
@@ -38,7 +39,7 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-# ---------------------- Stage 2: Publish ----------------------
+# ---------------------- Stage 2: Publish NPM Package ----------------------
 - stage: Publish
   displayName: "Publish NPM Package"
   dependsOn: Build
@@ -52,7 +53,8 @@ stages:
       inputs:
         versionSpec: '18.x'
 
-    # Authenticate to Azure Artifacts (default .npmrc in repo root is used)
+    # Authenticate to Azure Artifacts
+    # Set workingFile to empty so it uses the default .npmrc in the repo root
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
 
@@ -61,3 +63,4 @@ stages:
         npm whoami --registry $(NPM_REGISTRY)
         npm publish --registry $(NPM_REGISTRY) --access=restricted
       displayName: "Publish NPM Package"
+
