@@ -33,7 +33,7 @@ stages:
 
     - task: PublishBuildArtifacts@1
       inputs:
-        PathtoPublish: '$(System.DefaultWorkingDirectory)/s/build.zip'  # <-- correct path to build.zip
+        PathtoPublish: '$(System.DefaultWorkingDirectory)/build.zip'  # <-- correct path to build.zip
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
