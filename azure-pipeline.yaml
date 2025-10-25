@@ -55,7 +55,7 @@ stages:
       displayName: "Publish NPM Package"
       inputs:
         command: 'custom'
-        workingDir: '$(System.DefaultWorkingDirectory)/s'   # <-- folder with package.json
+        workingDir: '$(System.DefaultWorkingDirectory)'   # <-- folder with package.json
         customCommand: 'publish --access restricted'
         publishRegistry: 'useServiceConnection'
         publishFeed: 'ReactFeedNpmService'                  # <-- your NPM service connection name
