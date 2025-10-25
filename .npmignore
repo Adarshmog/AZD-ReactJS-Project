@@ -1,5 +1,0 @@
-# .npmignore
-*
-!build.zip
-!package.json
-!README.md
