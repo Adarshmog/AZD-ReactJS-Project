@@ -7,12 +7,10 @@ pool:
 
 variables:
   nodeVersion: '18.x'
-  ACR_NAME: 'yamunaACR'
   ACR_RG: 'yamunaRG'
   AKS_CLUSTER: 'warrior-react-aks'
   AKS_RG: 'warriorRG'
   NAMESPACE: 'react-app-ns'
-  IMAGE_NAME: 'react-app'
   REPLICAS: '2'
   SONAR_ORGANIZATION: 'yamunawarriors'   
   SONAR_PROJECT_KEY: 'yamunawarriors'
