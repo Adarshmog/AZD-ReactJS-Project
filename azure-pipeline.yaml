@@ -56,22 +56,16 @@ stages:
       inputs:
         versionSpec: '18.x'
 
+    # ----------------- Authenticate using pipeline token -----------------
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
       inputs:
-        workingFile: .npmrc
+        workingFile: $(System.DefaultWorkingDirectory)/.npmrc
 
     - script: |
-        # Optional: verify authentication
+        echo "Checking whoami to confirm authentication..."
         npm whoami --registry $(NPM_REGISTRY)
 
-        # Install dependencies (optional for publish)
-        npm install
-
-        # Rebuild and package to ensure latest build.zip
-        npm run build
-        npm run package
-
-        # Publish the package
+        echo "Publishing package..."
         npm publish --registry $(NPM_REGISTRY) --access=restricted
-      displayName: "Build, Package, and Publish NPM Package"
+      displayName: "Publish NPM Package"
