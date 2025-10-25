@@ -13,6 +13,7 @@ variables:
 
 stages:
 
+# ---------------------- Stage 1: Build React App ----------------------
 - stage: Build
   displayName: "Build React App"
   jobs:
@@ -28,7 +29,8 @@ stages:
     - script: |
         npm install
         npm run build
-        npm run package
+        # Package build folder as zip
+        npm run package || zip -r build.zip build/
       displayName: "Install, Build, and Package"
 
     - task: PublishBuildArtifacts@1
@@ -37,6 +39,7 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
+# ---------------------- Stage 2: Publish NPM Package ----------------------
 - stage: Publish
   displayName: "Publish NPM Package"
   dependsOn: Build
@@ -50,10 +53,14 @@ stages:
       inputs:
         versionSpec: '18.x'
 
+    # Authenticate using Azure DevOps pipeline service account
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
 
     - script: |
+        echo "Checking authenticated user..."
         npm whoami --registry $(NPM_REGISTRY)
+
+        echo "Publishing package..."
         npm publish --registry $(NPM_REGISTRY) --access=restricted
       displayName: "Publish NPM Package"
