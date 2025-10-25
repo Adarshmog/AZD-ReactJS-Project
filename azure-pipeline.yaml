@@ -52,8 +52,6 @@ stages:
 
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
-      inputs:
-        workingFile: $(System.DefaultWorkingDirectory)/.npmrc
 
     - script: |
         npm whoami --registry $(NPM_REGISTRY)
