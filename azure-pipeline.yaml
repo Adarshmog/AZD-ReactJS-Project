@@ -41,7 +41,6 @@ stages:
 
 - stage: NpmPublish
   displayName: "Publish Package to Azure Artifacts"
-  dependsOn: DockerBuildPush
   jobs:
   - job: PublishPackage
     displayName: "Publish NPM Package"
