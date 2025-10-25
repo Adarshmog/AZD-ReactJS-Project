@@ -7,69 +7,17 @@ pool:
     - Agent.Name -equals vmagent
 
 variables:
-  SONAR_ORGANIZATION: 'yamunawarriors'
-  SONAR_PROJECT_KEY: 'yamunawarriors'
-  SONAR_PROJECT_NAME: 'React-App'
-  SONAR_SERVICE_CONNECTION: 'yamunaSonarCloud'
-  ACR_NAME: 'yamunaACR'
-  IMAGE_NAME: 'reactApp'
   BUILD_ARTIFACT_NAME: 'drop'
-  AZURE_SERVICE_CONNECTION: 'yamunaARM'
-  STORAGE_ACCOUNT_NAME: 'yamuna88351'
-  CONTAINER_NAME: 'reactartifact'
-  FEED_NAME: 'ReactFeed'
   PACKAGE_NAME: '@yamunawarriors/react-app'
 
 stages:
 
-# ---------------------- Stage 1: SonarCloud Analysis ----------------------
-- stage: SonarCloudAnalysis
-  displayName: "SonarCloud Code Analysis"
+# ---------------------- Stage 1: Build React App ----------------------
+- stage: Build
+  displayName: "Build React App"
   jobs:
-  - job: SonarCloud
-    displayName: "Run SonarCloud Analysis"
-    pool:
-      name: 'Newpool'
-    steps:
-    - checkout: self
-
-    - task: NodeTool@0
-      inputs:
-        versionSpec: '18.x'
-
-    - task: SonarCloudPrepare@2
-      inputs:
-        SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
-        organization: '$(SONAR_ORGANIZATION)'
-        scannerMode: 'Other'
-        configMode: 'manual'
-        cliProjectKey: '$(SONAR_PROJECT_KEY)'
-        cliProjectName: '$(SONAR_PROJECT_NAME)'
-        cliProjectVersion: '$(Build.BuildId)'
-        extraProperties: |
-          sonar.projectBaseDir=$(System.DefaultWorkingDirectory)
-          sonar.sources=src
-          sonar.sourceEncoding=UTF-8
-          sonar.exclusions=**/node_modules/**,**/*.test.js,**/build/**
-
-    - script: |
-        npm install
-        npm run build
-      displayName: "Build React App"
-
-    - task: SonarCloudAnalyze@2
-
-    - task: SonarCloudPublish@2
-      inputs:
-        pollingTimeoutSec: '600'
-
-# ---------------------- Stage 2: Build Artifact ----------------------
-- stage: BuildAndPublish
-  dependsOn: SonarCloudAnalysis
-  displayName: "Build and Publish Artifact"
-  jobs:
-  - job: Build
-    displayName: "Build and Publish Artifacts"
+  - job: BuildJob
+    displayName: "Build"
     pool:
       name: 'Newpool'
     steps:
@@ -82,53 +30,22 @@ stages:
     - script: |
         npm install
         npm run build
-      displayName: "Build React App"
-
-    - task: CopyFiles@2
-      inputs:
-        SourceFolder: 'build'
-        Contents: '**'
-        TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+        npm run package
+      displayName: "Install, Build and Package"
 
     - task: PublishBuildArtifacts@1
       inputs:
-        PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+        PathtoPublish: '$(System.DefaultWorkingDirectory)/build.zip'
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-# ---------------------- Stage 3: Docker Build & Push ----------------------
-- stage: DockerBuildPush
-  dependsOn: BuildAndPublish
-  displayName: "Build Docker Image and Push to ACR"
-  jobs:
-  - job: Docker
-    displayName: "Docker Build and Push"
-    pool:
-      name: 'Newpool'
-    steps:
-    - task: DownloadPipelineArtifact@2
-      inputs:
-        artifact: drop
-        path: $(Pipeline.Workspace)/drop
-
-    - task: Docker@2
-      inputs:
-        containerRegistry: '$(ACR_NAME)'
-        repository: '$(IMAGE_NAME)'
-        command: 'buildAndPush'
-        Dockerfile: 'Dockerfile'
-        buildContext: '$(Pipeline.Workspace)/drop'
-        tags: |
-          latest
-          $(Build.BuildId)
-
-# ---------------------- Stage 4: NPM Publish ----------------------
+# ---------------------- Stage 2: NPM Publish ----------------------
 - stage: NpmPublish
-  dependsOn: DockerBuildPush
-  displayName: "Publish npm Package to Azure Artifacts"
+  displayName: "Publish Package to Azure Artifacts"
+  dependsOn: Build
   jobs:
-  - job: PublishPackage
-    displayName: "Publish npm package"
+  - job: PublishJob
+    displayName: "Publish NPM Package"
     pool:
       name: 'Newpool'
     steps:
@@ -137,15 +54,6 @@ stages:
     - task: NodeTool@0
       inputs:
         versionSpec: '18.x'
-
-    - script: sudo apt-get update && sudo apt-get install -y zip
-      displayName: "Install zip utility"
-
-    - script: |
-        npm install
-        npm run build
-        zip -r build.zip build/
-      displayName: "Build and zip React App"
 
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
@@ -153,9 +61,6 @@ stages:
         workingFile: .npmrc
 
     - script: |
-        npm version patch --no-git-tag-version
-      displayName: "Bump npm version"
-
-    - script: |
+        npm install
         npm publish
-      displayName: "Publish to Azure Artifacts"
+      displayName: "Publish build.zip to Azure Artifacts"
