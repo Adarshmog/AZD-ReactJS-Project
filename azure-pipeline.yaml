@@ -27,10 +27,14 @@ stages:
   displayName: "SonarCloud Code Analysis"
   jobs:
   - job: SonarCloud
+    displayName: "Run SonarCloud Analysis"
+    pool:
+      name: 'Newpool'
     steps:
     - checkout: self
     - task: NodeTool@0
-      inputs: { versionSpec: '18.x' }
+      inputs:
+        versionSpec: '18.x'
     - task: SonarCloudPrepare@2
       inputs:
         SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
@@ -51,17 +55,22 @@ stages:
       displayName: "Build React App"
     - task: SonarCloudAnalyze@2
     - task: SonarCloudPublish@2
-      inputs: { pollingTimeoutSec: '600' }
+      inputs:
+        pollingTimeoutSec: '600'
 
 # Stage 2: Build Artifact
 - stage: BuildAndPublish
   dependsOn: SonarCloudAnalysis
   jobs:
   - job: Build
+    displayName: "Build and Publish Artifacts"
+    pool:
+      name: 'Newpool'
     steps:
     - checkout: self
     - task: NodeTool@0
-      inputs: { versionSpec: '18.x' }
+      inputs:
+        versionSpec: '18.x'
     - script: |
         npm install
         npm run build
@@ -82,8 +91,13 @@ stages:
   dependsOn: BuildAndPublish
   jobs:
   - job: Docker
+    displayName: "Docker Build and Push"
+    pool:
+      name: 'Newpool'
     steps:
-    - download: current artifact: drop
+    - download: 
+        artifact: drop
+        path: $(Pipeline.Workspace)/drop
     - task: Docker@2
       inputs:
         containerRegistry: '$(ACR_NAME)'
@@ -100,11 +114,16 @@ stages:
   dependsOn: DockerBuildPush
   jobs:
   - job: PublishPackage
+    displayName: "Publish npm package"
+    pool:
+      name: 'Newpool'
     steps:
     - checkout: self
     - task: NodeTool@0
-      inputs: { versionSpec: '18.x' }
+      inputs:
+        versionSpec: '18.x'
     - script: sudo apt-get update && sudo apt-get install -y zip
+      displayName: "Install zip utility"
     - script: |
         npm install
         npm run build
@@ -112,7 +131,7 @@ stages:
       displayName: "Build and zip React App"
     - script: |
         cp .npmrc $(System.DefaultWorkingDirectory)/.npmrc
-      displayName: "Copy .npmrc"
+      displayName: "Copy .npmrc for authentication"
     - script: |
         npm version patch --no-git-tag-version
       displayName: "Bump npm version"
