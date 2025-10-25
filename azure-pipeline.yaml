@@ -13,7 +13,7 @@ variables:
 
 stages:
 
-# ---------------------- Stage 1: Build React App ----------------------
+# ---------------------- Stage 1: Build ----------------------
 - stage: Build
   displayName: "Build React App"
   jobs:
@@ -29,7 +29,6 @@ stages:
     - script: |
         npm install
         npm run build
-        # Package build folder as zip
         npm run package || zip -r build.zip build/
       displayName: "Install, Build, and Package"
 
@@ -39,7 +38,7 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-# ---------------------- Stage 2: Publish NPM Package ----------------------
+# ---------------------- Stage 2: Publish ----------------------
 - stage: Publish
   displayName: "Publish NPM Package"
   dependsOn: Build
@@ -55,6 +54,7 @@ stages:
 
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
+      # No workingFile needed — let it use default
 
     - script: |
         npm whoami --registry $(NPM_REGISTRY)
