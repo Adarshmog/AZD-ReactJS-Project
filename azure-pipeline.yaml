@@ -55,6 +55,6 @@ stages:
       displayName: "Publish NPM Package"
       inputs:
         command: 'publish'
-        workingDir: '$(System.DefaultWorkingDirectory)/s'   # folder with package.json
+        workingDir: '$(System.DefaultWorkingDirectory)'   # folder with package.json
         publishRegistry: 'useFeed'
         publishFeed: 'ReactFeed'                              # your feed name in Azure Artifacts
