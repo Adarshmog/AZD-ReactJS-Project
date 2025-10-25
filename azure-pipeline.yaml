@@ -33,11 +33,11 @@ stages:
 
     - task: PublishBuildArtifacts@1
       inputs:
-        PathtoPublish: '$(System.DefaultWorkingDirectory)/s/build.zip'
+        PathtoPublish: '$(System.DefaultWorkingDirectory)/s/build.zip'  # <-- correct path to build.zip
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-# ---------------------- Stage 2: Publish ----------------------
+# ---------------------- Stage 2: Publish NPM Package ----------------------
 - stage: Publish
   displayName: "Publish NPM Package"
   dependsOn: Build
@@ -55,7 +55,7 @@ stages:
       displayName: "Publish NPM Package"
       inputs:
         command: 'custom'
-        workingDir: '$(System.DefaultWorkingDirectory)/s'   # <-- must point to folder with package.json
+        workingDir: '$(System.DefaultWorkingDirectory)/s'   # <-- folder with package.json
         customCommand: 'publish --access restricted'
         publishRegistry: 'useServiceConnection'
         publishFeed: 'ReactFeedNpmService'                  # <-- your NPM service connection name
