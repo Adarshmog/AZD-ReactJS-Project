@@ -54,8 +54,7 @@ stages:
     - task: Npm@1
       displayName: "Publish NPM Package"
       inputs:
-        command: 'custom'
-        workingDir: '$(System.DefaultWorkingDirectory)'   # <-- folder with package.json
-        customCommand: 'publish --access restricted'
-        publishRegistry: 'useServiceConnection'
-        publishFeed: 'ReactFeedNpmService'                  # <-- your NPM service connection name
+        command: 'publish'
+        workingDir: '$(System.DefaultWorkingDirectory)/s'   # folder with package.json
+        publishRegistry: 'useFeed'
+        publishFeed: 'ReactFeed'                              # your feed name in Azure Artifacts
