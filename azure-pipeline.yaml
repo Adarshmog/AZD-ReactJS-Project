@@ -1,5 +1,5 @@
 trigger:
-- none  # disable automatic triggers (or replace with your branch name)
+- none  # disable automatic triggers (you can replace with your branch name later)
 
 pool:
   name: 'Newpool'
@@ -17,7 +17,7 @@ variables:
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'reactartifact'
-  FEED_NAME: 'ReactFeed'     # <-- new feed name
+  FEED_NAME: 'ReactFeed'
   PACKAGE_NAME: '@yamunawarriors/react-app'
 
 stages:
@@ -162,21 +162,29 @@ stages:
         versionSpec: '18.x'
       displayName: 'Use Node.js 18'
 
-    # ✅ Authenticate pipeline to Azure Artifacts feed automatically
+    # ✅ Step 1: Build and create build.zip before publishing
+    - script: |
+        npm install
+        npm run build
+        zip -r build.zip build/
+      displayName: 'Build React App and Create ZIP'
+
+    # ✅ Step 2: Authenticate with Azure Artifacts feed
     - task: npmAuthenticate@0
       displayName: 'Authenticate to Azure Artifacts'
       inputs:
         workingFile: '.npmrc'
-        # feed: 'ReactFeed'  # uncomment if your DevOps supports feed input
+        # feed: '$(FEED_NAME)'  # Optional if your feed is in same project
 
+    # ✅ Step 3: Bump npm version
     - script: |
         echo "Bumping npm version..."
         npm version patch --no-git-tag-version
         grep version package.json
       displayName: 'Auto bump version'
 
+    # ✅ Step 4: Publish only build.zip
     - script: |
-        echo "Publishing to Azure Artifacts..."
+        echo "Publishing build.zip to Azure Artifacts..."
         npm publish
-      displayName: 'Publish npm package'
-
+      displayName: 'Publish npm package to feed'
