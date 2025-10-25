@@ -2,7 +2,7 @@
 FROM nginx:alpine
 
 # Copy build artifact from pipeline
-COPY . /usr/share/nginx/html
+COPY build/ /usr/share/nginx/html
 # COPY build/ /usr/share/nginx/html
 
 # Expose port 80
