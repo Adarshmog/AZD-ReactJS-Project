@@ -7,21 +7,21 @@ pool:
     - Agent.Name -equals vmagent
 
 variables:
-  SONAR_ORGANIZATION: 'yamunawarriors'   
+  SONAR_ORGANIZATION: 'yamunawarriors'
   SONAR_PROJECT_KEY: 'yamunawarriors'
-  SONAR_PROJECT_NAME: 'React-B4-1'
-  SONAR_PROJECT_VERSION: '1.0'
+  SONAR_PROJECT_NAME: 'React-App'
   SONAR_SERVICE_CONNECTION: 'yamunaSonarCloud'
   ACR_NAME: 'yamunaACR'
-  IMAGE_NAME: 'reactJs'
+  IMAGE_NAME: 'reactApp'
   BUILD_ARTIFACT_NAME: 'drop'
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'reactartifact'
-  FEED_NAME: 'Yamunawarriors'   # Azure Artifacts feed name
-  PACKAGE_NAME: '@yamunawarriors/redux-app-1'
+  FEED_NAME: 'ReactFeed'     # <-- new feed name
+  PACKAGE_NAME: '@yamunawarriors/react-app'
 
 stages:
+
 # ---------------------- Stage 1: Code Quality ----------------------
 - stage: SonarCloudAnalysis
   displayName: "SonarCloud Code Analysis"
@@ -36,7 +36,7 @@ stages:
     - task: NodeTool@0
       inputs:
         versionSpec: '18.x'
-      displayName: "Use Node.js 18.x"
+      displayName: "Use Node.js 18"
 
     - task: SonarCloudPrepare@2
       inputs:
@@ -61,8 +61,8 @@ stages:
     - task: SonarCloudAnalyze@2
       displayName: "Run SonarCloud Analysis"
 
-    - script: sleep 15
-      displayName: "Wait for SonarCloud to finalize results"
+    - script: sleep 10
+      displayName: "Wait for SonarCloud results"
 
     - task: SonarCloudPublish@2
       inputs:
@@ -118,6 +118,7 @@ stages:
             --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
             --overwrite
 
+
 # ---------------------- Stage 3: Build Docker Image & Push to ACR ----------------------
 - stage: DockerBuildPush
   dependsOn: BuildAndPublish
@@ -132,7 +133,7 @@ stages:
       artifact: drop
 
     - task: Docker@2
-      displayName: "Build Docker Image"
+      displayName: "Build and Push Docker Image"
       inputs:
         containerRegistry: '$(ACR_NAME)'
         repository: '$(IMAGE_NAME)'
@@ -143,72 +144,39 @@ stages:
           latest
           $(Build.BuildId)
 
+
 # ---------------------- Stage 4: Publish to Azure Artifacts (npm) ----------------------
 - stage: NpmPublish
   dependsOn: DockerBuildPush
   displayName: "Publish npm Package to Azure Artifacts"
   jobs:
   - job: PublishPackage
-    displayName: "Bump version and publish npm package"
+    displayName: "Publish npm package to feed"
     pool:
       name: 'Newpool'
     steps:
     - checkout: self
 
-    # ✅ Use correct Node.js version
     - task: NodeTool@0
       inputs:
         versionSpec: '18.x'
       displayName: 'Use Node.js 18'
 
-    # ✅ Authenticate pipeline with Azure Artifacts
+    # ✅ Authenticate pipeline to Azure Artifacts feed automatically
     - task: npmAuthenticate@0
-      displayName: 'Authenticate with Azure Artifacts'
+      displayName: 'Authenticate to Azure Artifacts'
       inputs:
         workingFile: '.npmrc'
+        # feed: 'ReactFeed'  # uncomment if your DevOps supports feed input
 
-        # ✅ Inject PAT securely into .npmrc
-    - script: |
-        echo "//pkgs.dev.azure.com/Yamunawarriors/_packaging/Yamunawarriors/npm/registry/:_authToken=${NPM_PAT}" >> ~/.npmrc
-      displayName: "Inject PAT into .npmrc"
-      env:
-        NPM_PAT: $(NPM_PAT)
-
-    # ✅ Bump package version (patch)
     - script: |
         echo "Bumping npm version..."
         npm version patch --no-git-tag-version
         grep version package.json
-      displayName: 'Auto bump npm version'
+      displayName: 'Auto bump version'
 
-    # ✅ Publish to Azure Artifacts
     - script: |
-        echo "Publishing package to Azure Artifacts feed..."
-        npm publish --registry https://pkgs.dev.azure.com/Yamunawarriors/_packaging/Yamunawarriors/npm/registry/
+        echo "Publishing to Azure Artifacts..."
+        npm publish
       displayName: 'Publish npm package'
-      env:
-        NODE_AUTH_TOKEN: $(NPM_PAT)
 
-
-    # # ✅ Optional but recommended: verify registry and whoami
-    # - script: |
-    #     echo "Checking npm authentication and registry..."
-    #     npm whoami
-    #     npm config get registry
-    #   displayName: "Verify npm authentication"
-
-    # # ✅ Bump package version (patch)
-    # - script: |
-    #     echo "Bumping npm version..."
-    #     npm version patch --no-git-tag-version
-    #     grep version package.json
-    #   displayName: 'Auto bump npm version'
-
-    # # ✅ Publish to Azure Artifacts
-    # - script: |
-    #     echo "Publishing package to Azure Artifacts feed..."
-    #     npm publish --registry https://pkgs.dev.azure.com/Yamunawarriors/_packaging/Yamunawarriors/npm/registry/
-    #   displayName: 'Publish npm package'
-    #   env:
-    #     NODE_AUTH_TOKEN: $(NPM_PAT)
- 
