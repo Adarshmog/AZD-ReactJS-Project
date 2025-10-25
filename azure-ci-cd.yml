@@ -132,7 +132,7 @@ stages:
 # ================= Deploy to AKS =================
 - stage: Deploy
   displayName: 'Deploy to AKS'
-  dependsOn: Docker
+  dependsOn: DockerBuildPush
   condition: succeeded()
   jobs:
     - deployment: DeployToAKS
