@@ -1,5 +1,5 @@
 trigger:
-- none  # disable automatic triggers
+- none
 
 pool:
   name: 'Newpool'
@@ -22,22 +22,15 @@ variables:
 
 stages:
 
-# ---------------------- Stage 1: Code Quality ----------------------
+# Stage 1: SonarCloud Analysis
 - stage: SonarCloudAnalysis
   displayName: "SonarCloud Code Analysis"
   jobs:
   - job: SonarCloud
-    displayName: "Run SonarCloud Analysis"
-    pool:
-      name: 'Newpool'
     steps:
     - checkout: self
-
     - task: NodeTool@0
-      inputs:
-        versionSpec: '18.x'
-      displayName: "Use Node.js 18"
-
+      inputs: { versionSpec: '18.x' }
     - task: SonarCloudPrepare@2
       inputs:
         SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
@@ -52,69 +45,46 @@ stages:
           sonar.sources=src
           sonar.sourceEncoding=UTF-8
           sonar.exclusions=**/node_modules/**,**/*.test.js,**/build/**
-
-    - script: |
-        npm install
-        npm run build
-      displayName: "Build React app"
-
-    - task: SonarCloudAnalyze@2
-      displayName: "Run SonarCloud Analysis"
-
-    - task: SonarCloudPublish@2
-      inputs:
-        pollingTimeoutSec: '600'
-      displayName: "Publish SonarCloud Quality Gate Result"
-
-# ---------------------- Stage 2: Build & Publish Artifact ----------------------
-- stage: BuildAndPublish
-  dependsOn: SonarCloudAnalysis
-  displayName: "Build and Publish Artifact"
-  jobs:
-  - job: Build
-    displayName: "Build and Upload Artifacts"
-    pool:
-      name: 'Newpool'
-    steps:
-    - checkout: self
-
-    - task: NodeTool@0
-      inputs:
-        versionSpec: '18.x'
-      displayName: 'Use Node.js 18'
-
     - script: |
         npm install
         npm run build
       displayName: "Build React App"
+    - task: SonarCloudAnalyze@2
+    - task: SonarCloudPublish@2
+      inputs: { pollingTimeoutSec: '600' }
 
+# Stage 2: Build Artifact
+- stage: BuildAndPublish
+  dependsOn: SonarCloudAnalysis
+  jobs:
+  - job: Build
+    steps:
+    - checkout: self
+    - task: NodeTool@0
+      inputs: { versionSpec: '18.x' }
+    - script: |
+        npm install
+        npm run build
+      displayName: "Build React App"
     - task: CopyFiles@2
       inputs:
         SourceFolder: 'build'
         Contents: '**'
         TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
-
     - task: PublishBuildArtifacts@1
       inputs:
         PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-# ---------------------- Stage 3: Build Docker Image & Push to ACR ----------------------
+# Stage 3: Docker Build & Push
 - stage: DockerBuildPush
   dependsOn: BuildAndPublish
-  displayName: "Build Docker Image and Push to ACR"
   jobs:
   - job: Docker
-    displayName: "Docker Build and Push"
-    pool:
-      name: 'Newpool'
     steps:
-    - download: current
-      artifact: drop
-
+    - download: current artifact: drop
     - task: Docker@2
-      displayName: "Build and Push Docker Image"
       inputs:
         containerRegistry: '$(ACR_NAME)'
         repository: '$(IMAGE_NAME)'
@@ -125,46 +95,27 @@ stages:
           latest
           $(Build.BuildId)
 
-# ---------------------- Stage 4: Publish to Azure Artifacts (npm) ----------------------
+# Stage 4: NPM Publish
 - stage: NpmPublish
   dependsOn: DockerBuildPush
-  displayName: "Publish npm Package to Azure Artifacts"
   jobs:
   - job: PublishPackage
-    displayName: "Publish npm package to feed"
-    pool:
-      name: 'Newpool'
     steps:
     - checkout: self
-
     - task: NodeTool@0
-      inputs:
-        versionSpec: '18.x'
-      displayName: 'Use Node.js 18'
-
-    # ✅ Install zip if missing
+      inputs: { versionSpec: '18.x' }
     - script: sudo apt-get update && sudo apt-get install -y zip
-      displayName: "Install zip utility"
-
-    # ✅ Build React App and create ZIP
     - script: |
         npm install
         npm run build
         zip -r build.zip build/
-      displayName: 'Build React App and Create ZIP'
-
-    # ✅ Authenticate with Azure Artifacts feed (Linux agent)
-    - task: npmAuthenticate@0
-      displayName: 'Authenticate to Azure Artifacts'
-      inputs:
-        workingFile: '.npmrc'
-
-    # ✅ Auto bump npm version
+      displayName: "Build and zip React App"
+    - script: |
+        cp .npmrc $(System.DefaultWorkingDirectory)/.npmrc
+      displayName: "Copy .npmrc"
     - script: |
         npm version patch --no-git-tag-version
-      displayName: 'Auto bump version'
-
-    # ✅ Publish npm package (build.zip) to feed
+      displayName: "Bump npm version"
     - script: |
         npm publish
-      displayName: 'Publish npm package to Azure Artifacts'
+      displayName: "Publish to Azure Artifacts"
