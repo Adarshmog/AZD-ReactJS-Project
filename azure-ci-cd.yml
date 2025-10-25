@@ -126,9 +126,11 @@ stages:
         repository: '$(IMAGE_NAME)'
         command: 'buildAndPush'
         Dockerfile: 'Dockerfile'
+        buildContext: '$(Pipeline.Workspace)/drop'   # <- Use drop artifact folder as context
         tags: |
           latest
           $(Build.BuildId)
+
 
 # ================= Deploy to AKS =================
 - stage: Deploy
