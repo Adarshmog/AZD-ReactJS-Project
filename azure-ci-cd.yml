@@ -44,19 +44,18 @@ stages:
         cliProjectKey: '$(SONAR_PROJECT_KEY)'
         cliProjectName: '$(SONAR_PROJECT_NAME)'
         cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
-
+ 
     - script: |
         npm install
         npm run build
       displayName: "Build React app"
-
+ 
     - task: SonarCloudAnalyze@2
       displayName: "Run SonarCloud Analysis"
-
+ 
     - task: SonarCloudPublish@2
       inputs:
         pollingTimeoutSec: '300'
-
 # ---------------------- Stage 2: Build & Publish Artifact ----------------------
 - stage: BuildAndPublish
   dependsOn: SonarCloudAnalysis
