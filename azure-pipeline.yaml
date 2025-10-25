@@ -13,7 +13,7 @@ variables:
 
 stages:
 
-# ---------------------- Stage 1: Build React App ----------------------
+# ---------------------- Stage 1: Build ----------------------
 - stage: Build
   displayName: "Build React App"
   jobs:
@@ -29,7 +29,6 @@ stages:
     - script: |
         npm install --legacy-peer-deps
         npm run build
-        # Package build folder as zip
         npm run package || zip -r build.zip build/
       displayName: "Install, Build, and Package"
 
@@ -39,7 +38,7 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-# ---------------------- Stage 2: Publish NPM Package ----------------------
+# ---------------------- Stage 2: Publish ----------------------
 - stage: Publish
   displayName: "Publish NPM Package"
   dependsOn: Build
@@ -53,14 +52,25 @@ stages:
       inputs:
         versionSpec: '18.x'
 
-    # Authenticate to Azure Artifacts
-    # Set workingFile to empty so it uses the default .npmrc in the repo root
-    - task: npmAuthenticate@0
+    # Authenticate to Azure Artifacts using your service connection
+    - task: Npm@1
       displayName: "Authenticate to Azure Artifacts"
+      inputs:
+        command: custom
+        customCommand: 'whoami'
+        workingDir: '$(System.DefaultWorkingDirectory)'
+        customRegistry: 'useFeed'
+        feed: 'ReactFeed'  # <-- name of your Azure DevOps feed
+        publishRegistry: true
+        serviceConnection: 'npm' # <-- your created service connection
 
-    - script: |
-        echo "Registry: $(NPM_REGISTRY)"
-        npm whoami --registry $(NPM_REGISTRY)
-        npm publish --registry $(NPM_REGISTRY) --access=restricted
+    # Publish the package
+    - task: Npm@1
       displayName: "Publish NPM Package"
-
+      inputs:
+        command: 'publish'
+        workingDir: '$(System.DefaultWorkingDirectory)'
+        publishRegistry: true
+        feed: 'ReactFeed'
+        serviceConnection: 'npm'
+        access: 'restricted'
