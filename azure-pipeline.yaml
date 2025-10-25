@@ -1,5 +1,5 @@
 trigger:
-- none  # disable automatic triggers (you can replace with your branch name later)
+- none  # disable automatic triggers
 
 pool:
   name: 'Newpool'
@@ -61,14 +61,10 @@ stages:
     - task: SonarCloudAnalyze@2
       displayName: "Run SonarCloud Analysis"
 
-    - script: sleep 10
-      displayName: "Wait for SonarCloud results"
-
     - task: SonarCloudPublish@2
       inputs:
         pollingTimeoutSec: '600'
       displayName: "Publish SonarCloud Quality Gate Result"
-
 
 # ---------------------- Stage 2: Build & Publish Artifact ----------------------
 - stage: BuildAndPublish
@@ -104,21 +100,6 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-    - task: AzureCLI@2
-      displayName: "Upload Artifact to Azure Blob Storage"
-      inputs:
-        azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
-        scriptType: 'bash'
-        scriptLocation: 'inlineScript'
-        inlineScript: |
-          echo "Uploading build artifacts to Azure Blob Storage..."
-          az storage blob upload-batch \
-            --account-name $(STORAGE_ACCOUNT_NAME) \
-            --destination $(CONTAINER_NAME) \
-            --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
-            --overwrite
-
-
 # ---------------------- Stage 3: Build Docker Image & Push to ACR ----------------------
 - stage: DockerBuildPush
   dependsOn: BuildAndPublish
@@ -144,7 +125,6 @@ stages:
           latest
           $(Build.BuildId)
 
-
 # ---------------------- Stage 4: Publish to Azure Artifacts (npm) ----------------------
 - stage: NpmPublish
   dependsOn: DockerBuildPush
@@ -162,32 +142,29 @@ stages:
         versionSpec: '18.x'
       displayName: 'Use Node.js 18'
 
-    # ✅ Install zip
+    # ✅ Install zip if missing
     - script: sudo apt-get update && sudo apt-get install -y zip
       displayName: "Install zip utility"
 
-    # ✅ Build React App and create build.zip
+    # ✅ Build React App and create ZIP
     - script: |
         npm install
         npm run build
         zip -r build.zip build/
       displayName: 'Build React App and Create ZIP'
 
-    # ✅ Authenticate with Azure Artifacts feed
+    # ✅ Authenticate with Azure Artifacts feed (Linux agent)
     - task: npmAuthenticate@0
       displayName: 'Authenticate to Azure Artifacts'
       inputs:
         workingFile: '.npmrc'
 
-    # ✅ Auto bump version
+    # ✅ Auto bump npm version
     - script: |
-        echo "Bumping npm version..."
         npm version patch --no-git-tag-version
-        grep version package.json
       displayName: 'Auto bump version'
 
-    # ✅ Publish only build.zip
+    # ✅ Publish npm package (build.zip) to feed
     - script: |
-        echo "Publishing build.zip to Azure Artifacts..."
         npm publish
-      displayName: 'Publish npm package to feed'
+      displayName: 'Publish npm package to Azure Artifacts'
