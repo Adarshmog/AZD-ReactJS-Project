@@ -41,9 +41,9 @@ stages:
 
 - stage: NpmPublish
   displayName: "Publish Package to Azure Artifacts"
-  dependsOn: Build
+  dependsOn: DockerBuildPush
   jobs:
-  - job: PublishJob
+  - job: PublishPackage
     displayName: "Publish NPM Package"
     pool:
       name: 'Newpool'
@@ -54,16 +54,15 @@ stages:
       inputs:
         versionSpec: '18.x'
 
-    # Force npm to use the feed registry with authentication
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
       inputs:
         workingFile: .npmrc
 
     - script: |
-        echo "Using registry:"
-        npm config get registry
-        echo "Whoami check:"
+        npm install
+        npm run build
+        npm run package
         npm whoami --registry https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/ReactFeed/npm/registry/
-        npm publish --registry https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/ReactFeed/npm/registry/
-      displayName: "Publish build.zip to Azure Artifacts"
+        npm publish --registry https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/ReactFeed/npm/registry/ --access=restricted
+      displayName: "Build, package, and publish"
