@@ -53,14 +53,10 @@ stages:
       inputs:
         versionSpec: '18.x'
 
-    # Authenticate using Azure DevOps pipeline service account
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
 
     - script: |
-        echo "Checking authenticated user..."
         npm whoami --registry $(NPM_REGISTRY)
-
-        echo "Publishing package..."
         npm publish --registry $(NPM_REGISTRY) --access=restricted
       displayName: "Publish NPM Package"
