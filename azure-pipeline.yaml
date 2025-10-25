@@ -27,7 +27,7 @@ stages:
         versionSpec: '18.x'
 
     - script: |
-        npm install
+        npm install --legacy-peer-deps
         npm run build
         npm run package || zip -r build.zip build/
       displayName: "Install, Build, and Package"
@@ -52,11 +52,12 @@ stages:
       inputs:
         versionSpec: '18.x'
 
+    # Authenticate to Azure Artifacts (default .npmrc in repo root is used)
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
-      # No workingFile needed — let it use default
 
     - script: |
+        echo "Registry: $(NPM_REGISTRY)"
         npm whoami --registry $(NPM_REGISTRY)
         npm publish --registry $(NPM_REGISTRY) --access=restricted
       displayName: "Publish NPM Package"
