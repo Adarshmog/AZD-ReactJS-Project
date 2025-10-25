@@ -35,6 +35,8 @@ stages:
     pool:
       name: 'Newpool'
     steps:
+    - checkout: self
+      fetchDepth: 0
     - task: SonarCloudPrepare@2
       inputs:
         SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
