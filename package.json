@@ -1,6 +1,6 @@
 {
   "name": "@yamunawarriors/react-app",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": false,
   "description": "React app build package for Azure Artifacts",
   "main": "build.zip",
