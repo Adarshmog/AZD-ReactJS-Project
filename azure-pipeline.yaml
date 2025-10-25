@@ -9,6 +9,7 @@ pool:
 variables:
   BUILD_ARTIFACT_NAME: 'drop'
   PACKAGE_NAME: '@yamunawarriors/react-app'
+  NPM_REGISTRY: 'https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/ReactFeed/npm/registry/'
 
 stages:
 
@@ -31,7 +32,7 @@ stages:
         npm install
         npm run build
         npm run package
-      displayName: "Install, Build and Package"
+      displayName: "Install dependencies, Build, and Package"
 
     - task: PublishBuildArtifacts@1
       inputs:
@@ -39,8 +40,10 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
+# ---------------------- Stage 2: Publish Package ----------------------
 - stage: NpmPublish
   displayName: "Publish Package to Azure Artifacts"
+  dependsOn: Build
   jobs:
   - job: PublishPackage
     displayName: "Publish NPM Package"
@@ -59,9 +62,16 @@ stages:
         workingFile: .npmrc
 
     - script: |
+        # Optional: verify authentication
+        npm whoami --registry $(NPM_REGISTRY)
+
+        # Install dependencies (optional for publish)
         npm install
+
+        # Rebuild and package to ensure latest build.zip
         npm run build
         npm run package
-        npm whoami --registry https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/ReactFeed/npm/registry/
-        npm publish --registry https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/ReactFeed/npm/registry/ --access=restricted
-      displayName: "Build, package, and publish"
+
+        # Publish the package
+        npm publish --registry $(NPM_REGISTRY) --access=restricted
+      displayName: "Build, Package, and Publish NPM Package"
