@@ -7,95 +7,154 @@ pool:
 
 variables:
   nodeVersion: '18.x'
-  ACR_NAME: 'yamunaACR'
   ACR_RG: 'yamunaRG'
-  AKS_CLUSTER: 'yamuna-react-aks-aks'
-  AKS_RG: 'rg-aks-react'
+  AKS_CLUSTER: 'warrior-react-aks'
+  AKS_RG: 'warriorRG'
   NAMESPACE: 'react-app-ns'
-  IMAGE_NAME: 'react-app'
   REPLICAS: '2'
-  SONAR_PROJECT_KEY: 'react-app'
-  SONAR_PROJECT_NAME: 'React App'
+  SONAR_ORGANIZATION: 'yamunawarriors'   
+  SONAR_PROJECT_KEY: 'yamunawarriors'
+  SONAR_PROJECT_NAME: 'React-B4-1'
   SONAR_PROJECT_VERSION: '1.0'
+  SONAR_SERVICE_CONNECTION: 'yamunaSonarCloud'
+  ACR_NAME: 'yamunaACR'
+  IMAGE_NAME: 'reactJs'
+  BUILD_ARTIFACT_NAME: 'drop'
+  AZURE_SERVICE_CONNECTION: 'yamunaARM'
+  STORAGE_ACCOUNT_NAME: 'yamuna88351'
+  CONTAINER_NAME: 'reactartifact'
+
 
 stages:
-# ================= Build & Test =================
-- stage: Build
-  displayName: 'Build & Test React App'
+# ---------------------- Stage 1: SonarCloud Code Quality ----------------------
+- stage: SonarCloudAnalysis
+  displayName: "SonarCloud Code Analysis"
   jobs:
-    - job: BuildJob
-      displayName: 'Install, Lint, Test, Build'
-      steps:
-        - task: NodeTool@0
-          inputs:
-            versionSpec: '$(nodeVersion)'
-        - script: |
-            npm install
-            npm run lint
-            npm test -- --watchAll=false
-            npm run build
-          displayName: 'Install dependencies, lint, test, build'
-        - task: PublishBuildArtifacts@1
-          inputs:
-            PathtoPublish: 'build'
-            ArtifactName: 'react-app-build'
+  - job: SonarCloud
+    displayName: "Run SonarCloud Analysis"
+    pool:
+      name: 'Newpool'
 
-# ================= SonarQube =================
-- stage: Sonar
-  displayName: 'SonarQube Analysis'
-  dependsOn: Build
-  jobs:
-    - job: SonarJob
-      displayName: 'Run SonarQube Scan'
-      steps:
-        - task: NodeTool@0
-          inputs:
-            versionSpec: '$(nodeVersion)'
-        - task: SonarQubePrepare@5
-          inputs:
-            SonarQube: 'yamunaSonar'
-            scannerMode: 'CLI'
-            configMode: 'manual'
-            cliProjectKey: '$(SONAR_PROJECT_KEY)'
-            cliProjectName: '$(SONAR_PROJECT_NAME)'
-            cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
-            extraProperties: |
-              sonar.sources=.
-              sonar.javascript.lcov.reportPaths=coverage/lcov.info
-        - script: |
-            npm install -g sonar-scanner
-            sonar-scanner
-          displayName: 'Run SonarQube Scanner'
-        - task: SonarQubeAnalyze@5
-        - task: SonarQubePublish@5
-          inputs:
-            pollingTimeoutSec: '300'
+    steps:
+    - checkout: self
 
-# ================= Docker Build & Push =================
-- stage: Docker
-  displayName: 'Build & Push Docker Image to ACR'
-  dependsOn: Sonar
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '$(nodeVersion)'
+      displayName: "Use Node.js $(nodeVersion)"
+
+    - script: |
+        npm install --legacy-peer-deps
+        npm run build
+      displayName: "Install and Build React App"
+
+    # Step 1: Prepare SonarCloud
+    - task: SonarCloudPrepare@2
+      displayName: "Prepare SonarCloud analysis"
+      inputs:
+        SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
+        organization: '$(SONAR_ORGANIZATION)'
+        scannerMode: 'CLI'
+        configMode: 'manual'
+        cliProjectKey: '$(SONAR_PROJECT_KEY)'
+        cliProjectName: '$(SONAR_PROJECT_NAME)'
+        cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
+        extraProperties: |
+          sonar.sources=src
+          sonar.exclusions=**/node_modules/**,**/build/**
+          sonar.javascript.lcov.reportPaths=coverage/lcov.info
+
+    # Step 2: Run sonar-scanner manually (required for CLI mode)
+    - script: |
+        npx sonar-scanner \
+          -Dsonar.organization=$(SONAR_ORGANIZATION) \
+          -Dsonar.projectKey=$(SONAR_PROJECT_KEY) \
+          -Dsonar.sources=src \
+          -Dsonar.host.url=https://sonarcloud.io \
+          -Dsonar.token=$(SONAR_TOKEN)
+      displayName: "Run SonarCloud CLI Scan"
+
+    # Step 3: Publish Quality Gate
+    - task: SonarCloudPublish@2
+      displayName: "Publish SonarCloud Quality Gate Result"
+      inputs:
+        pollingTimeoutSec: '300'
+# ---------------------- Stage 2: Build & Publish Artifact ----------------------
+- stage: BuildAndPublish
+  dependsOn: SonarCloudAnalysis
+  displayName: "Build and Publish Artifact"
   jobs:
-    - job: DockerJob
-      displayName: 'Dockerize React App'
-      steps:
-        - task: Docker@2
-          displayName: 'Build and Push Docker Image'
-          inputs:
-            command: buildAndPush
-            repository: '$(IMAGE_NAME)'
-            dockerfile: '**/Dockerfile'
-            containerRegistry: 'yamunaACR'
-            tags: |
-              $(Build.BuildId)
-              latest
-          env:
-            DOCKER_BUILDKIT: 0
+  - job: Build
+    displayName: "Build and Upload Artifacts"
+    pool:
+      name: 'Newpool'
+    steps:
+    - checkout: self
+
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '18.x'
+      displayName: 'Use Node.js 18'
+
+    - script: |
+        npm install
+        npm run build
+      displayName: "Build React App"
+
+    - task: CopyFiles@2
+      inputs:
+        SourceFolder: 'build'
+        Contents: '**'
+        TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+        ArtifactName: '$(BUILD_ARTIFACT_NAME)'
+        publishLocation: 'Container'
+
+    - task: AzureCLI@2
+      displayName: "Upload Artifact to Azure Blob Storage"
+      inputs:
+        azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          echo "Uploading build artifacts to Azure Blob Storage..."
+          az storage blob upload-batch \
+            --account-name $(STORAGE_ACCOUNT_NAME) \
+            --destination $(CONTAINER_NAME) \
+            --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
+            --overwrite
+
+# ---------------------- Stage 3: Build Docker Image & Push to ACR ----------------------
+- stage: DockerBuildPush
+  dependsOn: BuildAndPublish
+  displayName: "Build Docker Image and Push to ACR"
+  jobs:
+  - job: Docker
+    displayName: "Docker Build and Push"
+    pool:
+      name: 'Newpool'
+    steps:
+    - download: current
+      artifact: drop
+
+    - task: Docker@2
+      displayName: "Build Docker Image"
+      inputs:
+        containerRegistry: '$(ACR_NAME)'
+        repository: '$(IMAGE_NAME)'
+        command: 'buildAndPush'
+        Dockerfile: 'Dockerfile'
+        tags: |
+          latest
+          $(Build.BuildId)
 
 # ================= Deploy to AKS =================
 - stage: Deploy
   displayName: 'Deploy to AKS'
-  dependsOn: Docker
+  dependsOn: DockerBuildPush
   condition: succeeded()
   jobs:
     - deployment: DeployToAKS

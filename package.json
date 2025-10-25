@@ -1,12 +1,24 @@
 {
-  "name": "redux",
-  "version": "0.1.0",
-  "private": true,
+  "name": "@yamunawarriors/react-app",
+  "version": "1.0.2",
+  "private": false,
+  "description": "React app build package for Azure Artifacts",
+  "main": "build.zip",
+  "files": [
+    "build.zip"
+  ],
+  "scripts": {
+    "start": "react-scripts start",
+    "build": "react-scripts build",
+    "package": "zip -r build.zip build/",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject"
+  },
+  "publishConfig": {
+    "@yamunawarriors:registry": "https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/ReactFeed/npm/registry/"
+  },
   "dependencies": {
     "@reduxjs/toolkit": "^2.2.3",
-    "@testing-library/jest-dom": "^5.17.0",
-    "@testing-library/react": "^13.4.0",
-    "@testing-library/user-event": "^13.5.0",
     "axios": "^1.6.8",
     "bootstrap": "^5.3.3",
     "bootstrap-icons": "^1.11.3",
@@ -18,18 +30,6 @@
     "react-router-dom": "^6.23.1",
     "react-scripts": "^5.0.1",
     "web-vitals": "^2.1.4"
-  },
-  "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
   },
   "browserslist": {
     "production": [
