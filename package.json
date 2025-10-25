@@ -15,8 +15,8 @@
     "eject": "react-scripts eject"
   },
   "publishConfig": {
-    "@yamunawarriors:registry": "https://pkgs.dev.azure.com/YOUR_ORG_NAME/_packaging/YOUR_FEED_NAME/npm/registry/"
-  },
+  "@yamunawarriors:registry": "https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/ReactFeed/npm/registry/"
+},
   "dependencies": {
     "@reduxjs/toolkit": "^2.2.3",
     "@testing-library/jest-dom": "^5.17.0",
