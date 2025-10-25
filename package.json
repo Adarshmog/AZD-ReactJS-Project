@@ -1,6 +1,6 @@
 {
-  "name": "@yamunawarriors/redux-app-1",
-  "version": "0.3.0",
+  "name": "@yamunawarriors/react-app",
+  "version": "1.0.0",
   "private": false,
   "dependencies": {
     "@reduxjs/toolkit": "^2.2.3",
