@@ -13,14 +13,11 @@ variables:
 
 stages:
 
-# ---------------------- Stage 1: Build React App ----------------------
 - stage: Build
   displayName: "Build React App"
   jobs:
   - job: BuildJob
     displayName: "Build"
-    pool:
-      name: 'Newpool'
     steps:
     - checkout: self
 
@@ -32,7 +29,7 @@ stages:
         npm install
         npm run build
         npm run package
-      displayName: "Install dependencies, Build, and Package"
+      displayName: "Install, Build, and Package"
 
     - task: PublishBuildArtifacts@1
       inputs:
@@ -40,15 +37,12 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-# ---------------------- Stage 2: Publish Package ----------------------
-- stage: NpmPublish
-  displayName: "Publish Package to Azure Artifacts"
+- stage: Publish
+  displayName: "Publish NPM Package"
   dependsOn: Build
   jobs:
-  - job: PublishPackage
-    displayName: "Publish NPM Package"
-    pool:
-      name: 'Newpool'
+  - job: PublishJob
+    displayName: "Publish Package"
     steps:
     - checkout: self
 
@@ -56,16 +50,12 @@ stages:
       inputs:
         versionSpec: '18.x'
 
-    # ----------------- Authenticate using pipeline token -----------------
     - task: npmAuthenticate@0
       displayName: "Authenticate to Azure Artifacts"
       inputs:
         workingFile: $(System.DefaultWorkingDirectory)/.npmrc
 
     - script: |
-        echo "Checking whoami to confirm authentication..."
         npm whoami --registry $(NPM_REGISTRY)
-
-        echo "Publishing package..."
         npm publish --registry $(NPM_REGISTRY) --access=restricted
       displayName: "Publish NPM Package"
