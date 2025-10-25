@@ -51,13 +51,11 @@ stages:
       inputs:
         versionSpec: '18.x'
 
-    # Publish to Azure Artifacts using service connection
     - task: Npm@1
       displayName: "Publish NPM Package"
       inputs:
-        command: 'publish'
+        command: 'custom'
         workingDir: '$(System.DefaultWorkingDirectory)/s'
-        publishRegistry: true
-        feed: 'ReactFeed'                        # your feed name
-        serviceConnection: 'npm'  # the name you gave
-        access: 'restricted'
+        customCommand: 'publish --access restricted'
+        publishRegistry: 'useServiceConnection'
+        publishFeed: 'ReactFeedNpmService'   # <- your service connection name
