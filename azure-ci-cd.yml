@@ -154,20 +154,16 @@ stages:
             steps:
               - checkout: self
 
-              # Step 1: Create namespace
-              - task: Kubernetes@1
-                displayName: 'Create Namespace (if not exists)'
+              # Step 1: Deploy namespace (if not exists) via manifest
+              - task: KubernetesManifest@1
+                displayName: 'Ensure Namespace exists'
                 inputs:
-                  connectionType: 'Kubernetes Service Connection'
+                  action: 'apply'
                   kubernetesServiceConnection: '$(K8S_SERVICE_CONNECTION)'
-                  command: 'apply'
-                  useConfigurationFile: true
-                  configuration: |
-                    apiVersion: v1
-                    kind: Namespace
-                    metadata:
-                      name: $(NAMESPACE)
-
+                  namespace: 'default'
+                  manifests: |
+                    namespace.yaml  # simple YAML for your namespace
+              
               # Step 2: Create ACR Pull Secret
               - task: KubernetesManifest@1
                 displayName: 'Create ACR Pull Secret'
@@ -179,15 +175,7 @@ stages:
                   secretName: 'acr-secret'
                   dockerRegistryEndpoint: '$(DOCKER_SERVICE_CONNECTION)'
 
-              # Step 3: Replace variables in deployment.yaml
-              - task: FileTransform@1
-                displayName: 'Replace Variables in deployment.yaml'
-                inputs:
-                  folderPath: '$(System.DefaultWorkingDirectory)'
-                  fileType: 'yaml'
-                  targetFiles: 'deployment.yaml'
-
-              # Step 4: Deploy React App to AKS
+              # Step 3: Deploy React App
               - task: KubernetesManifest@1
                 displayName: 'Deploy React App to AKS'
                 inputs:
@@ -200,7 +188,7 @@ stages:
                     - name: react-app
                       image: $(ACR_NAME).azurecr.io/$(IMAGE_NAME):$(Build.BuildId)
 
-              # Step 5: Verify deployment and get pod/service status
+              # Step 4: Verify Pods and Services
               - task: Kubernetes@1
                 displayName: 'Check Deployment & Service Status'
                 inputs:
@@ -208,3 +196,4 @@ stages:
                   kubernetesServiceConnection: '$(K8S_SERVICE_CONNECTION)'
                   command: 'get'
                   arguments: 'all -n $(NAMESPACE)'
+
