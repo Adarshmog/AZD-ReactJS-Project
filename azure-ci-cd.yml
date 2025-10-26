@@ -33,36 +33,36 @@ stages:
 - stage: SonarCloudAnalysis
   displayName: "SonarCloud Code Analysis"
   jobs:
-  - job: SonarCloud
-    displayName: "Run SonarCloud Analysis"
-    steps:
-      - checkout: self
-        fetchDepth: 0
+    - job: SonarCloud
+      displayName: "Run SonarCloud Analysis"
+      steps:
+        - checkout: self
+          fetchDepth: 0
 
-      - task: SonarCloudPrepare@2
-        inputs:
-          SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
-          organization: '$(SONAR_ORGANIZATION)'
-          scannerMode: 'CLI'
-          configMode: 'manual'
-          cliProjectKey: '$(SONAR_PROJECT_KEY)'
-          cliProjectName: '$(SONAR_PROJECT_NAME)'
-          cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
+        - task: SonarCloudPrepare@2
+          inputs:
+            SonarCloud: '$(SONAR_SERVICE_CONNECTION)'
+            organization: '$(SONAR_ORGANIZATION)'
+            scannerMode: 'CLI'
+            configMode: 'manual'
+            cliProjectKey: '$(SONAR_PROJECT_KEY)'
+            cliProjectName: '$(SONAR_PROJECT_NAME)'
+            cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
 
-      - script: |
-          npm install
-          npm run build
-        displayName: "Build React App for Sonar Analysis"
+        - script: |
+            npm install
+            npm run build
+          displayName: "Build React App for Sonar Analysis"
 
-      - task: SonarCloudAnalyze@2
-        displayName: "Run SonarCloud Analysis"
+        - task: SonarCloudAnalyze@2
+          displayName: "Run SonarCloud Analysis"
 
-      # Skip publishing for dev branch to avoid errors
-      - task: SonarCloudPublish@2
-        displayName: "Publish SonarCloud Quality Gate Result"
-        condition: and(succeeded(), ne(variables['Build.SourceBranchName'], 'dev'))
-        inputs:
-          pollingTimeoutSec: '300'
+        # Skip publishing for dev branch to avoid errors
+        - task: SonarCloudPublish@2
+          displayName: "Publish SonarCloud Quality Gate Result"
+          condition: and(succeeded(), ne(variables['Build.SourceBranchName'], 'dev'))
+          inputs:
+            pollingTimeoutSec: '300'
 
 # =========================================================
 # Stage 2: Build & Publish Artifact
@@ -71,46 +71,46 @@ stages:
   dependsOn: SonarCloudAnalysis
   displayName: "Build and Publish Artifact"
   jobs:
-  - job: Build
-    displayName: "Build and Upload Artifacts"
-    steps:
-      - checkout: self
+    - job: Build
+      displayName: "Build and Upload Artifacts"
+      steps:
+        - checkout: self
 
-      - task: NodeTool@0
-        inputs:
-          versionSpec: '$(nodeVersion)'
-        displayName: 'Use Node.js $(nodeVersion)'
+        - task: NodeTool@0
+          inputs:
+            versionSpec: '$(nodeVersion)'
+          displayName: 'Use Node.js $(nodeVersion)'
 
-      - script: |
-          npm install
-          npm run build
-        displayName: "Build React App"
+        - script: |
+            npm install
+            npm run build
+          displayName: "Build React App"
 
-      - task: CopyFiles@2
-        inputs:
-          SourceFolder: 'build'
-          Contents: '**'
-          TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+        - task: CopyFiles@2
+          inputs:
+            SourceFolder: 'build'
+            Contents: '**'
+            TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
 
-      - task: PublishBuildArtifacts@1
-        inputs:
-          PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
-          ArtifactName: '$(BUILD_ARTIFACT_NAME)'
-          publishLocation: 'Container'
+        - task: PublishBuildArtifacts@1
+          inputs:
+            PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+            ArtifactName: '$(BUILD_ARTIFACT_NAME)'
+            publishLocation: 'Container'
 
-      - task: AzureCLI@2
-        displayName: "Upload Artifact to Azure Blob Storage"
-        inputs:
-          azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
-          scriptType: 'bash'
-          scriptLocation: 'inlineScript'
-          inlineScript: |
-            echo "Uploading build artifacts to Azure Blob Storage..."
-            az storage blob upload-batch \
-              --account-name $(STORAGE_ACCOUNT_NAME) \
-              --destination $(CONTAINER_NAME) \
-              --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
-              --overwrite
+        - task: AzureCLI@2
+          displayName: "Upload Artifact to Azure Blob Storage"
+          inputs:
+            azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+            scriptType: 'bash'
+            scriptLocation: 'inlineScript'
+            inlineScript: |
+              echo "Uploading build artifacts to Azure Blob Storage..."
+              az storage blob upload-batch \
+                --account-name $(STORAGE_ACCOUNT_NAME) \
+                --destination $(CONTAINER_NAME) \
+                --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
+                --overwrite
 
 # =========================================================
 # Stage 3: Docker Build & Push
@@ -119,23 +119,23 @@ stages:
   dependsOn: BuildAndPublish
   displayName: "Build Docker Image and Push to ACR"
   jobs:
-  - job: Docker
-    displayName: "Docker Build and Push"
-    steps:
-      - download: current
-        artifact: drop
+    - job: Docker
+      displayName: "Docker Build and Push"
+      steps:
+        - download: current
+          artifact: drop
 
-      - task: Docker@2
-        displayName: "Build and Push Docker Image"
-        inputs:
-          containerRegistry: '$(DOCKER_SERVICE_CONNECTION)'
-          repository: '$(IMAGE_NAME)'
-          command: 'buildAndPush'
-          Dockerfile: 'Dockerfile'
-          buildContext: '$(Pipeline.Workspace)/drop'
-          tags: |
-            latest
-            $(Build.BuildId)
+        - task: Docker@2
+          displayName: "Build and Push Docker Image"
+          inputs:
+            containerRegistry: '$(DOCKER_SERVICE_CONNECTION)'
+            repository: '$(IMAGE_NAME)'
+            command: 'buildAndPush'
+            Dockerfile: 'Dockerfile'
+            buildContext: '$(Pipeline.Workspace)/drop'
+            tags: |
+              latest
+              $(Build.BuildId)
 
 # =========================================================
 # Stage 4: Deploy to AKS
@@ -154,7 +154,7 @@ stages:
             steps:
               - checkout: self
 
-              # Step 1: Create namespace (safe if exists)
+              # Step 1: Create namespace
               - task: Kubernetes@1
                 displayName: 'Create Namespace (if not exists)'
                 inputs:
@@ -187,7 +187,7 @@ stages:
                   fileType: 'yaml'
                   targetFiles: 'deployment.yaml'
 
-              # Step 4: Deploy to AKS
+              # Step 4: Deploy React App to AKS
               - task: KubernetesManifest@1
                 displayName: 'Deploy React App to AKS'
                 inputs:
