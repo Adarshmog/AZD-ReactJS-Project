@@ -17,18 +17,18 @@ variables:
   SONAR_PROJECT_NAME: 'React-B4-1'
   SONAR_PROJECT_VERSION: '1.0'
   SONAR_SERVICE_CONNECTION: 'yamunaSonarCloud'
-  ACR_NAME: 'yamunaACR'
+  ACR_NAME: 'yamunaacr'
   IMAGE_NAME: 'react-app'
   BUILD_ARTIFACT_NAME: 'drop'
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
-  K8S_SERVICE_CONNECTION: 'yamuna-react-aks'   # your Kubernetes service connection
-  DOCKER_SERVICE_CONNECTION: 'yamunaACR'            # ACR docker registry service connection
+  K8S_SERVICE_CONNECTION: 'yamuna-react-aks'   # Kubernetes Service Connection (AKS)
+  DOCKER_SERVICE_CONNECTION: 'yamunaACR'       # Docker Registry (ACR)
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'reactartifact'
 
-# ==============================================================
+# =========================================================
 # Stage 1: SonarCloud Code Analysis
-# ==============================================================
+# =========================================================
 stages:
 - stage: SonarCloudAnalysis
   displayName: "SonarCloud Code Analysis"
@@ -52,18 +52,25 @@ stages:
       - script: |
           npm install
           npm run build
-        displayName: "Build React App for Code Analysis"
+        displayName: "Build React App for Sonar Analysis"
 
       - task: SonarCloudAnalyze@2
         displayName: "Run SonarCloud Analysis"
 
+      # Add a small delay to prevent 'status undefined' error
+      - script: |
+          echo "Waiting 15 seconds before publishing Quality Gate result..."
+          sleep 15
+        displayName: "Wait before publishing"
+
       - task: SonarCloudPublish@2
+        displayName: "Publish SonarCloud Quality Gate Result"
         inputs:
           pollingTimeoutSec: '300'
 
-# ==============================================================
+# =========================================================
 # Stage 2: Build & Publish Artifact
-# ==============================================================
+# =========================================================
 - stage: BuildAndPublish
   dependsOn: SonarCloudAnalysis
   displayName: "Build and Publish Artifact"
@@ -95,23 +102,9 @@ stages:
           ArtifactName: '$(BUILD_ARTIFACT_NAME)'
           publishLocation: 'Container'
 
-      - task: AzureCLI@2
-        displayName: "Upload Artifact to Azure Blob Storage"
-        inputs:
-          azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
-          scriptType: 'bash'
-          scriptLocation: 'inlineScript'
-          inlineScript: |
-            echo "Uploading build artifacts to Azure Blob Storage..."
-            az storage blob upload-batch \
-              --account-name $(STORAGE_ACCOUNT_NAME) \
-              --destination $(CONTAINER_NAME) \
-              --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
-              --overwrite
-
-# ==============================================================
+# =========================================================
 # Stage 3: Docker Build & Push
-# ==============================================================
+# =========================================================
 - stage: DockerBuildPush
   dependsOn: BuildAndPublish
   displayName: "Build Docker Image and Push to ACR"
@@ -134,9 +127,9 @@ stages:
             latest
             $(Build.BuildId)
 
-# ==============================================================
-# Stage 4: Deploy to AKS using Kubernetes Service Connection
-# ==============================================================
+# =========================================================
+# Stage 4: Deploy to AKS
+# =========================================================
 - stage: Deploy
   displayName: 'Deploy to AKS'
   dependsOn: DockerBuildPush
@@ -151,21 +144,21 @@ stages:
             steps:
               - checkout: self
 
-              # Step 1: Create namespace
+              # Step 1: Create namespace (safe if exists)
               - task: Kubernetes@1
                 displayName: 'Create Namespace (if not exists)'
                 inputs:
                   connectionType: 'Kubernetes Service Connection'
                   kubernetesServiceConnection: '$(K8S_SERVICE_CONNECTION)'
                   command: 'apply'
-                  useConfigurationFile: True
+                  useConfigurationFile: true
                   configuration: |
                     apiVersion: v1
                     kind: Namespace
                     metadata:
                       name: $(NAMESPACE)
 
-              # Step 2: Create ACR pull secret
+              # Step 2: Create ACR Pull Secret using KubernetesManifest
               - task: KubernetesManifest@1
                 displayName: 'Create ACR Pull Secret'
                 inputs:
@@ -178,15 +171,15 @@ stages:
 
               # Step 3: Replace placeholders in deployment.yaml
               - task: FileTransform@1
-                displayName: 'Inject Variables in deployment.yaml'
+                displayName: 'Replace Variables in deployment.yaml'
                 inputs:
                   folderPath: '$(System.DefaultWorkingDirectory)'
                   fileType: 'yaml'
-                  targetFiles: '/deployment.yaml'
+                  targetFiles: 'deployment.yaml'
 
-              # Step 4: Deploy manifest to AKS
+              # Step 4: Deploy React app using manifest
               - task: KubernetesManifest@1
-                displayName: 'Deploy React App'
+                displayName: 'Deploy React App to AKS'
                 inputs:
                   action: 'deploy'
                   kubernetesServiceConnection: '$(K8S_SERVICE_CONNECTION)'
@@ -194,14 +187,14 @@ stages:
                   manifests: |
                     deployment.yaml
                   containers: |
-                    - image: $(ACR_NAME).azurecr.io/$(IMAGE_NAME):$(Build.BuildId)
-                      name: react-app
+                    - name: react-app
+                      image: $(ACR_NAME).azurecr.io/$(IMAGE_NAME):$(Build.BuildId)
 
-              # Step 5: Check rollout status
+              # Step 5: Verify rollout status and get service IP
               - task: Kubernetes@1
-                displayName: 'Verify Rollout Status'
+                displayName: 'Check Deployment & Service Status'
                 inputs:
                   connectionType: 'Kubernetes Service Connection'
                   kubernetesServiceConnection: '$(K8S_SERVICE_CONNECTION)'
                   command: 'get'
-                  arguments: 'pods -n $(NAMESPACE) -o wide'
+                  arguments: 'all -n $(NAMESPACE)'
