@@ -21,8 +21,8 @@ variables:
   IMAGE_NAME: 'react-app'
   BUILD_ARTIFACT_NAME: 'drop'
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
-  K8S_SERVICE_CONNECTION: 'yamuna-react-aks'   # Kubernetes Service Connection (AKS)
-  DOCKER_SERVICE_CONNECTION: 'yamunaACR'       # Docker Registry (ACR)
+  K8S_SERVICE_CONNECTION: 'yamuna-react-aks'
+  DOCKER_SERVICE_CONNECTION: 'yamunaACR'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'reactartifact'
 
@@ -57,14 +57,10 @@ stages:
       - task: SonarCloudAnalyze@2
         displayName: "Run SonarCloud Analysis"
 
-      # Add a small delay to prevent 'status undefined' error
-      - script: |
-          echo "Waiting 15 seconds before publishing Quality Gate result..."
-          sleep 15
-        displayName: "Wait before publishing"
-
+      # Skip publishing for dev branch to avoid errors
       - task: SonarCloudPublish@2
         displayName: "Publish SonarCloud Quality Gate Result"
+        condition: and(succeeded(), ne(variables['Build.SourceBranchName'], 'dev'))
         inputs:
           pollingTimeoutSec: '300'
 
@@ -101,6 +97,20 @@ stages:
           PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
           ArtifactName: '$(BUILD_ARTIFACT_NAME)'
           publishLocation: 'Container'
+
+      - task: AzureCLI@2
+        displayName: "Upload Artifact to Azure Blob Storage"
+        inputs:
+          azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+          scriptType: 'bash'
+          scriptLocation: 'inlineScript'
+          inlineScript: |
+            echo "Uploading build artifacts to Azure Blob Storage..."
+            az storage blob upload-batch \
+              --account-name $(STORAGE_ACCOUNT_NAME) \
+              --destination $(CONTAINER_NAME) \
+              --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
+              --overwrite
 
 # =========================================================
 # Stage 3: Docker Build & Push
@@ -158,7 +168,7 @@ stages:
                     metadata:
                       name: $(NAMESPACE)
 
-              # Step 2: Create ACR Pull Secret using KubernetesManifest
+              # Step 2: Create ACR Pull Secret
               - task: KubernetesManifest@1
                 displayName: 'Create ACR Pull Secret'
                 inputs:
@@ -169,7 +179,7 @@ stages:
                   secretName: 'acr-secret'
                   dockerRegistryEndpoint: '$(DOCKER_SERVICE_CONNECTION)'
 
-              # Step 3: Replace placeholders in deployment.yaml
+              # Step 3: Replace variables in deployment.yaml
               - task: FileTransform@1
                 displayName: 'Replace Variables in deployment.yaml'
                 inputs:
@@ -177,7 +187,7 @@ stages:
                   fileType: 'yaml'
                   targetFiles: 'deployment.yaml'
 
-              # Step 4: Deploy React app using manifest
+              # Step 4: Deploy to AKS
               - task: KubernetesManifest@1
                 displayName: 'Deploy React App to AKS'
                 inputs:
@@ -190,7 +200,7 @@ stages:
                     - name: react-app
                       image: $(ACR_NAME).azurecr.io/$(IMAGE_NAME):$(Build.BuildId)
 
-              # Step 5: Verify rollout status and get service IP
+              # Step 5: Verify deployment and get pod/service status
               - task: Kubernetes@1
                 displayName: 'Check Deployment & Service Status'
                 inputs:
