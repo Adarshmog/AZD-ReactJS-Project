@@ -26,12 +26,12 @@ const Header = () => {
                         <div className="topbar">
                             <div className="topbar-col">
                                 <a href="tel:+91 76192 21922">
-                                    <i className="fa fa-phone" aria-hidden="true"></i>+91 76192 21922
+                                    <i className="fa fa-phone" aria-hidden="true"></i>+91 7348911064
                                 </a>
                             </div>
                             <div className="topbar-col">
                                 <a href="mailto:admin@amigosbusinesscorp.com">
-                                    <i className="fa fa-envelope" aria-hidden="true"></i>admin@amigosbusinesscorp.com
+                                    <i className="fa fa-envelope" aria-hidden="true"></i>abc@amigosbusinesscorp.com
                                 </a>
                             </div>
                         </div>
@@ -42,10 +42,10 @@ const Header = () => {
                             </button>
                             <div className={`collapse navbar-collapse ${showMenu ? 'show' : ''}`} id="navbarCollapse">
                                 <div className="navbar-nav ml-auto style={{ justifyContent: 'flex-end' }}">
-                                    <a href="index.html" className="nav-item nav-link">Home</a>
+                                    <a href="index.html" className="nav-item nav-link">Yamuna</a>
                                     <a href="about.html" className="nav-item nav-link">About</a>
                                     <a href="#services" className="nav-item nav-link">Service</a>
-                                    <a href="story.html" className="nav-item nav-link">Story</a>
+                                    <a href="story.html" className="nav-item nav-link">User Story</a>
                                     <a href="contact.html" className="nav-item nav-link">Contact</a>
                                 </div>
                             </div>
